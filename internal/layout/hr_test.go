@@ -19,12 +19,39 @@ func TestHRDefaultBorder(t *testing.T) {
 		if math.Abs(l.LineWidth-0.75) > 1e-6 {
 			t.Errorf("line width = %v, want 0.75 (1px)", l.LineWidth)
 		}
+		if l.Style != "" && l.Style != "solid" {
+			t.Errorf("line style = %q, want solid (inset is normalized)", l.Style)
+		}
+		if math.Abs(l.Color.R-128.0/255) > 1e-6 || l.Color.R != l.Color.G || l.Color.R != l.Color.B {
+			t.Errorf("line color = %v, want #808080", l.Color)
+		}
 		if l.X1 != l.X2 {
 			horizontal++
+			if l.X2-l.X1 < 500 {
+				t.Errorf("horizontal line spans %vpt, want most of the page width", l.X2-l.X1)
+			}
 		}
 	}
 	if horizontal != 2 {
 		t.Errorf("got %d horizontal lines, want 2", horizontal)
+	}
+}
+
+// An author stylesheet beats the UA defaults even at the same
+// specificity: only the border style is restated here, the width and
+// color of the top border come from the sheet.
+func TestHRStyleElementOverride(t *testing.T) {
+	pages := run(t, `<style>hr { border: none; border-top: 2px solid #00f }</style><hr>`)
+	lines := lineItems(pages[0])
+	if len(lines) != 1 {
+		t.Fatalf("got %d line items, want 1", len(lines))
+	}
+	l := lines[0]
+	if math.Abs(l.LineWidth-1.5) > 1e-6 {
+		t.Errorf("line width = %v, want 1.5 (2px)", l.LineWidth)
+	}
+	if l.Color.B != 1 || l.Color.R != 0 || l.Color.G != 0 {
+		t.Errorf("line color = %v, want blue", l.Color)
 	}
 }
 
@@ -60,7 +87,7 @@ func TestHRMarginsSeparateFollowingText(t *testing.T) {
 	}
 	dWith := withHR[1].Y - withHR[0].Y
 	dWithout := withoutHR[1].Y - withoutHR[0].Y
-	if growth := dWith - dWithout; growth <= 12 {
-		t.Errorf("block gap grows by %vpt with an hr, want more than 12 (6pt margin + 1.5pt box + 6pt margin)", growth)
+	if growth := dWith - dWithout; growth <= 12 || growth >= 15 {
+		t.Errorf("block gap grows by %vpt with an hr, want 13.5 (6pt margin + 1.5pt box + 6pt margin)", growth)
 	}
 }
